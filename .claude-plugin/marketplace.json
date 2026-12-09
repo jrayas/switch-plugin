@@ -1,0 +1,14 @@
+{
+  "name": "switch-plugin",
+  "description": "Per-project control of Claude Code plugins, skills and MCP servers",
+  "owner": {
+    "name": "switch-plugin contributors"
+  },
+  "plugins": [
+    {
+      "name": "switch-plugin",
+      "source": "./",
+      "description": "Per-project plugin, skill and MCP rules"
+    }
+  ]
+}

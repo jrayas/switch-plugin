@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>switch-plugin</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 6c15 0 26 11 26 26S47 58 32 58 6 47 6 32 17 6 32 6z' fill='%23e3a72f'/%3E%3Ccircle cx='24' cy='28' r='4' fill='%231e1d1a'/%3E%3Ccircle cx='40' cy='28' r='4' fill='%231e1d1a'/%3E%3Crect x='22' y='40' width='20' height='9' rx='4.5' fill='%231e1d1a'/%3E%3Ccircle cx='37.5' cy='44.5' r='3' fill='%23fbfaf6'/%3E%3C/svg%3E">
+<style>
+:root{
+  --paper:#f4f2ec; --card:#fbfaf6; --ink:#1e1d1a; --mute:#6f6b62; --line:#ddd8cb; --line2:#ece8dd;
+  --lamp:#e3a72f; --lamp-ink:#3b2a05; --teal:#2b6f6a; --coral:#c8553d; --shadow:0 1px 0 rgba(30,29,26,.05);
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+  --sans:"Avenir Next","Segoe UI",system-ui,-apple-system,sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root{--paper:#191813; --card:#211f19; --ink:#f1eee4; --mute:#a29d8f; --line:#38352b; --line2:#2b2922; --lamp:#eab23c; --teal:#58b3ab; --coral:#e8795f; --shadow:none}
+}
+*{box-sizing:border-box}
+html{background:var(--paper)}
+body{margin:0;color:var(--ink);font:15px/1.5 var(--sans);-webkit-font-smoothing:antialiased}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--teal);outline-offset:2px;border-radius:6px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* header: the pet is the one loud thing on the page */
+.top{display:grid;grid-template-columns:auto 1fr auto;gap:20px;align-items:end;padding:22px clamp(16px,4vw,44px) 0;max-width:1320px;margin:0 auto}
+.pet-box{width:170px;height:150px;position:relative;cursor:pointer;margin-bottom:-18px}
+.title h1{font:600 clamp(26px,4vw,40px)/1.05 var(--serif);margin:0 0 6px;letter-spacing:-.01em}
+.title p{margin:0;color:var(--mute);max-width:46ch}
+.pick{display:flex;flex-direction:column;gap:4px;align-items:flex-end;font-size:13px;color:var(--mute)}
+.pick select{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 10px;max-width:min(46vw,320px)}
+.demo{max-width:1320px;margin:28px auto 0;padding:0 clamp(16px,4vw,44px)}
+.demo div{border:1px dashed var(--lamp);border-radius:10px;padding:8px 12px;font-size:13px;background:color-mix(in srgb,var(--lamp) 12%,transparent)}
+.rail{height:1px;background:var(--line);max-width:1320px;margin:0 auto}
+
+main{display:grid;grid-template-columns:minmax(230px,300px) minmax(0,1fr) minmax(250px,330px);gap:26px;max-width:1320px;margin:0 auto;padding:26px clamp(16px,4vw,44px) 70px;align-items:start}
+@media (max-width:1060px){main{grid-template-columns:1fr 1fr}#board{grid-column:1/-1;order:-1}}
+@media (max-width:680px){main{grid-template-columns:1fr}.top{grid-template-columns:1fr}.pick{align-items:flex-start}}
+h2{font:600 19px/1.2 var(--serif);margin:0 0 4px}
+.sub{color:var(--mute);font-size:13px;margin:0 0 14px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:var(--shadow)}
+.stack{display:grid;gap:22px}
+
+/* map */
+#mapsvg{width:100%;height:auto;display:block}
+.pnode{cursor:pointer}
+.pnode circle.b{fill:var(--paper);stroke:var(--line);stroke-width:1.5;transition:fill .2s}
+.pnode:hover circle.b{fill:var(--line2)}
+.pnode.sel circle.b{stroke:var(--ink);stroke-width:2.5}
+.pnode text{font:12px var(--sans);fill:var(--ink)}
+.pnode .n{font:600 11px var(--mono)}
+.prof rect{fill:var(--line2);stroke:var(--line)}
+.prof text{font:11px var(--sans);fill:var(--mute)}
+.link{fill:none;stroke:var(--line);stroke-width:1.4}
+.link.hot{stroke:var(--teal);stroke-width:2}
+.legend{font-size:12px;color:var(--mute);margin:10px 0 0}
+
+/* board */
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.tools input[type=search]{flex:1 1 150px;background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:transparent;border-radius:99px;padding:5px 12px;font-size:13px;color:var(--mute)}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+ul.rows{list-style:none;margin:0;padding:0;border-top:1px solid var(--line2)}
+.row{display:grid;grid-template-columns:auto minmax(120px,1.3fr) minmax(70px,.7fr) minmax(104px,150px) auto;gap:14px;align-items:center;padding:11px 4px;border-bottom:1px solid var(--line2)}
+.row.drag{opacity:.45}
+.who b{font-weight:600;display:block;overflow-wrap:anywhere}
+.who small{color:var(--mute);font-size:12px}
+.src{font-size:12px;color:var(--mute)}
+.src .tag{display:inline-block;border:1px solid var(--line);border-radius:6px;padding:1px 7px}
+.src .tag.rule{border-color:var(--teal);color:var(--teal)}
+.src a{color:var(--mute);margin-left:6px;font-size:12px}
+.meta{font-size:12px;color:var(--mute);text-align:right;white-space:nowrap}
+.meta.idle{color:var(--coral)}
+.strip{display:grid;grid-template-columns:repeat(30,1fr);gap:1px;height:16px;align-items:end}
+.strip i{display:block;background:var(--line2);height:40%;border-radius:1px}
+.strip i.u{background:var(--teal);height:var(--h)}
+.row.idle .strip i{background:repeating-linear-gradient(135deg,var(--line2) 0 2px,transparent 2px 4px)}
+/* the switch: a lamp that is on or off, with a dashed outline while a change is waiting */
+.sw{position:relative;width:46px;height:26px;border-radius:99px;border:1.5px solid var(--line);background:var(--line2);padding:0;transition:background .18s,border-color .18s}
+.sw .knob{position:absolute;top:2px;left:2px;width:19px;height:19px;border-radius:50%;background:var(--card);border:1.5px solid var(--mute);transition:transform .22s cubic-bezier(.3,1.5,.5,1)}
+.sw[aria-checked=true]{background:var(--lamp);border-color:var(--lamp)}
+.sw[aria-checked=true] .knob{transform:translateX(20px);border-color:var(--lamp-ink)}
+.sw.pending{outline:2px dashed var(--teal);outline-offset:2px}
+.addp{background:transparent;border:1px solid var(--line);border-radius:8px;padding:3px 6px;font-size:12px;color:var(--mute);max-width:110px}
+.empty{padding:26px 4px;color:var(--mute)}
+@media (max-width:700px){.row{grid-template-columns:auto 1fr auto}.src,.strip,.addp{display:none}}
+
+/* side */
+.bar{border:1px solid var(--teal);border-radius:14px;padding:16px;background:color-mix(in srgb,var(--teal) 8%,var(--card))}
+.bar.quiet{border-color:var(--line);background:var(--card)}
+.diff{list-style:none;margin:8px 0 12px;padding:0;font:13px/1.55 var(--mono)}
+.diff li{padding:2px 0 2px 14px;position:relative}
+.diff li:before{content:"";position:absolute;left:0;top:.75em;width:7px;height:2px;background:var(--teal)}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.btn{border:1px solid var(--ink);background:transparent;border-radius:9px;padding:7px 14px}
+.btn.go{background:var(--teal);border-color:var(--teal);color:#fff}
+.btn:disabled{opacity:.45;cursor:default}
+.note{font-size:13px;color:var(--mute);margin:10px 0 0}
+.code{display:inline-flex;gap:8px;align-items:center;font:13px var(--mono);background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:4px 8px;margin-top:6px}
+.prof-card{border:1px solid var(--line);border-radius:12px;padding:12px;margin:0 0 10px;transition:background .15s,border-color .15s}
+.prof-card.over{border-color:var(--teal);background:color-mix(in srgb,var(--teal) 10%,transparent)}
+.prof-card header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.prof-card b{font-weight:600}
+.pl{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.pl span{font-size:12px;border-radius:6px;padding:1px 7px;background:var(--line2);position:relative}
+.pl span.on{background:color-mix(in srgb,var(--lamp) 30%,transparent)}
+.pl span button{border:0;background:transparent;padding:0 0 0 4px;color:var(--mute)}
+.use{font-size:13px;display:flex;gap:6px;align-items:center}
+.newp{display:flex;gap:6px}
+.newp input{flex:1;min-width:0;background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:6px 9px}
+.idle-list{list-style:none;margin:8px 0 0;padding:0}
+.idle-list li{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line2);font-size:14px}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--paper);padding:9px 16px;border-radius:10px;opacity:0;pointer-events:none;transition:.25s;max-width:90vw;font-size:14px;z-index:5}
+.toast.show{opacity:1;transform:translateX(-50%)}
+.toast.err{background:var(--coral);color:#fff}
+
+/* the pet */
+.pet{width:100%;height:100%;overflow:visible}
+.pet .body{fill:var(--lamp);stroke:var(--lamp-ink);stroke-width:3}
+.pet .sheen{fill:#fff;opacity:.28}
+.pet .ink{fill:var(--lamp-ink)}
+.pet .glint{fill:#fff}
+.pet .slot{fill:var(--lamp-ink)}
+.pet .knobp{fill:var(--card);transition:transform .35s cubic-bezier(.3,1.6,.5,1)}
+.pet.insync .knobp{transform:translateX(10px)}
+.pet .shadow{fill:var(--ink);opacity:.14;transform-box:fill-box;transform-origin:center}
+.pet .happy-mouth,.pet .zzz{display:none}
+.pet .dots circle{fill:var(--lamp-ink);opacity:0}
+.pet .eye,.pet .squash,.pet .face,.pet .body-wrap,.pet .track{transform-box:fill-box;transform-origin:center}
+.pet .squash{transform-origin:50% 100%}
+@keyframes breathe{from{transform:scale(1,1)}to{transform:scale(1.025,.975)}}
+@keyframes blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.08)}}
+@keyframes rollx{0%,66%{transform:translateX(0)}78%,86%{transform:translateX(74px)}98%,100%{transform:translateX(0)}}
+@keyframes rollr{0%,66%{transform:rotate(0)}78%,86%{transform:rotate(360deg)}98%,100%{transform:rotate(0)}}
+@keyframes wob{from{transform:rotate(-11deg)}to{transform:rotate(11deg)}}
+@keyframes glance{0%,100%{transform:translateX(0)}30%{transform:translateX(-5px)}70%{transform:translateX(5px)}}
+@keyframes dot{0%,100%{opacity:.15;transform:translateY(0)}50%{opacity:1;transform:translateY(-6px)}}
+@keyframes hop{0%{transform:translateY(0)}35%{transform:translateY(-34px)}60%{transform:translateY(0)}75%{transform:translateY(-8px)}100%{transform:translateY(0)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes zz{0%{opacity:0;transform:translate(0,0)}30%{opacity:1}100%{opacity:0;transform:translate(14px,-26px)}}
+@media (prefers-reduced-motion:no-preference){
+  .pet .squash{animation:breathe 3.8s ease-in-out infinite alternate}
+  .pet .eye{animation:blink 5.5s infinite}
+  .pet.idle .track{animation:rollx 18s ease-in-out infinite}
+  .pet.idle .body-wrap{animation:rollr 18s ease-in-out infinite}
+  .pet.think .body-wrap{animation:wob .8s ease-in-out infinite alternate}
+  .pet.think .face{animation:glance 1.5s ease-in-out infinite}
+  .pet.think .dots circle{animation:dot .9s ease-in-out infinite}
+  .pet.think .dots circle:nth-child(2){animation-delay:.15s}
+  .pet.think .dots circle:nth-child(3){animation-delay:.3s}
+  .pet.happy .track{animation:hop .75s ease-out 1}
+  .pet.happy .body-wrap{animation:spin .75s ease-out 1}
+  .pet.roll .track{animation:rollx 2.4s ease-in-out 1 !important}
+  .pet.roll .body-wrap{animation:rollr 2.4s ease-in-out 1 !important}
+  .pet.sleep .eye{animation:none}
+  .pet.sleep .zzz text{animation:zz 3s ease-out infinite}
+  .pet.sleep .zzz text:nth-child(2){animation-delay:1.2s}
+}
+.pet.sleep .eye{transform:scaleY(.1)}
+.pet.sleep .zzz{display:block}
+.pet.happy .happy-mouth{display:block}
+.pet.happy .calm-mouth{display:none}
+.pet.happy .eye{transform:scaleY(.4)}
+.pet.think .dots circle{opacity:.6}
+@media (prefers-reduced-motion:reduce){.sw .knob,.pet .knobp,.toast{transition:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="pet-box" id="petbox" role="img" aria-label="The switch-plugin mascot, a round lamp-coloured creature with a small toggle on its belly. It rolls about while idle and thinks while the tool is working.">
+    <svg id="pet" class="pet idle" viewBox="0 0 170 150" aria-hidden="true">
+      <ellipse class="shadow" cx="85" cy="142" rx="44" ry="6"/>
+      <g class="dots"><circle cx="64" cy="14" r="4"/><circle cx="85" cy="9" r="4"/><circle cx="106" cy="14" r="4"/></g>
+      <g class="track"><g class="body-wrap"><g class="squash">
+        <path class="body" d="M85 22c36 0 61 25 61 60s-25 58-61 58S24 118 24 82 49 22 85 22z"/>
+        <path class="sheen" d="M54 44c10-12 26-18 40-17-14 4-26 11-34 24-3 5-8 3-6-7z"/>
+        <g class="face">
+          <g class="eye"><ellipse class="ink" cx="66" cy="76" rx="7.5" ry="9"/><circle class="glint" cx="68.5" cy="72.5" r="2.6"/></g>
+          <g class="eye"><ellipse class="ink" cx="104" cy="76" rx="7.5" ry="9"/><circle class="glint" cx="106.5" cy="72.5" r="2.6"/></g>
+          <path class="calm-mouth" d="M78 94q7 6 14 0" fill="none" stroke="var(--lamp-ink)" stroke-width="3" stroke-linecap="round"/>
+          <path class="happy-mouth" d="M74 92q11 14 22 0z" fill="var(--lamp-ink)"/>
+        </g>
+        <rect class="slot" x="66" y="108" width="38" height="16" rx="8"/>
+        <circle class="knobp" cx="75" cy="116" r="5.5"/>
+      </g></g></g>
+      <g class="zzz" fill="var(--lamp-ink)"><text x="118" y="42" font-size="15" font-family="Georgia,serif" font-weight="700">z</text><text x="130" y="30" font-size="12" font-family="Georgia,serif" font-weight="700">z</text></g>
+    </svg>
+  </div>
+  <div class="title">
+    <h1>Which plugins, where.</h1>
+    <p>Switch Claude Code plugins on or off for each project, see which ones you actually use, and write the result when you are ready.</p>
+  </div>
+  <label class="pick">Project
+    <select id="projsel" aria-label="Project"></select>
+  </label>
+</header>
+<div id="demo" class="demo" hidden><div>Sample data. This is the showcase, so nothing here touches your files. Run <code>pc ui</code> to see your own projects.</div></div>
+<div class="rail" style="margin-top:22px"></div>
+<main>
+  <section id="map" class="panel" aria-labelledby="h-map"></section>
+  <section id="board" class="panel" aria-labelledby="h-board"></section>
+  <aside id="side" class="stack"></aside>
+</main>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script>
+/*__PC_BOOT__*/
+(() => {
+'use strict';
+const boot = window.__PC__;
+const DEMO = !boot;
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const DAY = 86400000;
+
+/* ---------- the pet ---------- */
+const pet = $('#pet');
+let busy = 0, idleTimer, happyTimer;
+function setPet(state) { pet.classList.remove('idle', 'think', 'happy', 'roll', 'sleep'); pet.classList.add(state); }
+function wake() { clearTimeout(idleTimer); if (pet.classList.contains('sleep')) setPet('idle'); idleTimer = setTimeout(() => { if (!busy) setPet('sleep'); }, 75000); }
+['pointermove', 'keydown', 'pointerdown'].forEach((e) => addEventListener(e, wake, { passive: true }));
+$('#petbox').addEventListener('click', () => { setPet('roll'); setTimeout(() => !busy && setPet('idle'), 2500); wake(); });
+function celebrate() { clearTimeout(happyTimer); setPet('happy'); happyTimer = setTimeout(() => !busy && setPet('idle'), 900); }
+wake();
+
+/* ---------- api: live (pc ui) or demo (opened as a file) ---------- */
+const liveApi = () => ({
+  async state(project) { const r = await fetch('/api/state?project=' + encodeURIComponent(project)); return ok(r); },
+  async act(name, body) {
+    const r = await fetch('/api/' + name, { method: 'POST', headers: { 'content-type': 'application/json', 'x-pc-token': boot.token }, body: JSON.stringify(body) });
+    return ok(r);
+  },
+});
+async function ok(r) { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || r.statusText); return j; }
+
+function demoApi() {
+  const names = ['obsidian@obsidian-skills', 'frontend-design@anthropic-plugin-directory', 'claude-mem@thedotmack', 'typescript-lsp@claude-plugins-official', 'vercel@claude-plugins-official', 'playwright@claude-plugins-official', 'superpowers@superpowers-dev', 'code-review@claude-plugins-official', 'plugin-dev@claude-plugins-official', 'commit-commands@claude-plugins-official'];
+  const rnd = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const today = Math.floor(Date.now() / DAY);
+  const db = {
+    projects: {
+      '/Users/you/dev/hide-folders-and-files': { on: { 'obsidian@obsidian-skills': true, 'typescript-lsp@claude-plugins-official': true, 'claude-mem@thedotmack': true, 'frontend-design@anthropic-plugin-directory': true }, rules: {}, profiles: ['obsidian'], used: { obsidian: 9, 'claude-mem': 14, 'typescript-lsp': 6 } },
+      '/Users/you/dev/shop-site': { on: { 'vercel@claude-plugins-official': true, 'frontend-design@anthropic-plugin-directory': true, 'playwright@claude-plugins-official': true, 'claude-mem@thedotmack': true }, rules: {}, profiles: ['web'], used: { vercel: 22, 'frontend-design': 31, 'claude-mem': 8 } },
+      '/Users/you/dev/notes-cli': { on: { 'claude-mem@thedotmack': true, 'commit-commands@claude-plugins-official': true }, rules: {}, profiles: [], used: { 'claude-mem': 5 } },
+      '/Users/you/dev/blog': { on: { 'claude-mem@thedotmack': true, 'superpowers@superpowers-dev': true, 'plugin-dev@claude-plugins-official': true }, rules: {}, profiles: [], used: { 'claude-mem': 3 } },
+    },
+    profiles: { obsidian: { 'obsidian@obsidian-skills': true, 'typescript-lsp@claude-plugins-official': true }, web: { 'vercel@claude-plugins-official': true, 'playwright@claude-plugins-official': true } },
+    undo: {},
+  };
+  const proj = (p) => db.projects[p] || (db.projects[p] = { on: {}, rules: {}, profiles: [], used: {} });
+  function wanted(p) {
+    const P = proj(p), w = {};
+    for (const n of P.profiles) Object.assign(w, db.profiles[n] || {});
+    Object.assign(w, P.rules);
+    return w;
+  }
+  function state(path) {
+    const P = proj(path), w = wanted(path), r = rnd(path.length * 977 + 13);
+    const ids = [...new Set([...names, ...Object.keys(P.on)])];
+    const plugins = ids.map((id) => {
+      const name = id.split('@')[0];
+      const total = P.used[name] || 0;
+      const daily = Array.from({ length: 30 }, () => (total && r() < Math.min(.6, total / 40) ? Math.ceil(r() * 3) : 0));
+      const calls = daily.reduce((a, b) => a + b, 0);
+      const last = daily.map((d, i) => (d ? i : -1)).reduce((a, b) => Math.max(a, b), -1);
+      const src = id in P.rules ? 'rule' : P.profiles.find((n) => id in (db.profiles[n] || {})) ? 'profile:' + P.profiles.find((n) => id in (db.profiles[n] || {})) : 'user';
+      return { id, name, marketplace: id.split('@')[1], installed: true, on: !!P.on[id], wanted: id in w ? w[id] : null, source: src, calls, lastTs: last >= 0 ? Date.now() - (29 - last) * DAY : null, daily };
+    });
+    const changes = [];
+    for (const [id, v] of Object.entries(w)) if (!!P.on[id] !== v) changes.push({ kind: 'plugin', key: id, text: `plugin ${id}: ${P.on[id] ? 'on' : 'off'} -> ${v ? 'on' : 'off'}` });
+    return {
+      project: { path, name: path.split('/').pop(), profiles: P.profiles, detected: path.includes('hide-folders') ? ['obsidian'] : [], hits: path.includes('hide-folders') ? ['Obsidian plugin'] : [], auto: !!P.auto, hasRule: true },
+      plugins, changes,
+      profiles: Object.fromEntries(Object.entries(db.profiles).map(([n, s]) => [n, Object.entries(s).map(([id, on]) => ({ id, on }))])),
+      projects: Object.entries(db.projects).map(([p, x]) => ({ path: p, name: p.split('/').pop(), profiles: x.profiles, enabled: Object.values(x.on).filter(Boolean).length, idle: Object.keys(x.on).filter((id) => x.on[id] && !(x.used[id.split('@')[0]] > 0)).length })),
+      tracking: true, trackedSince: Date.now() - 41 * DAY, since: new Date(Date.now() - 30 * DAY).toISOString().slice(0, 10),
+    };
+  }
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  return {
+    async state(p) { await wait(150); return state(p); },
+    async act(name, b) {
+      await wait(450);
+      const P = b.project ? proj(b.project) : null;
+      if (name === 'plugin') { if (b.on === null) delete P.rules[b.id]; else P.rules[b.id] = b.on; }
+      else if (name === 'apply') {
+        const s = state(b.project), changes = s.changes.map((c) => c.text);
+        if (!b.dryRun) { db.undo[b.project] = JSON.stringify(P.on); for (const [id, v] of Object.entries(wanted(b.project))) P.on[id] = v; }
+        return { ...state(b.project), result: { written: changes.length > 0, changes } };
+      }
+      else if (name === 'undo') { if (!db.undo[b.project]) throw new Error('nothing to undo for this project'); P.on = JSON.parse(db.undo[b.project]); delete db.undo[b.project]; return { ...state(b.project), result: { restored: 'previous' } }; }
+      else if (name === 'profile-plugin') { if (b.on === null) delete db.profiles[b.name][b.id]; else db.profiles[b.name][b.id] = b.on; }
+      else if (name === 'profile-add') db.profiles[b.name] ??= {};
+      else if (name === 'profile-use') { const s = new Set(P.profiles); b.use === false ? s.delete(b.name) : s.add(b.name); P.profiles = [...s]; }
+      else if (name === 'auto') P.auto = b.on;
+      return state(b.project);
+    },
+  };
+}
+const api = DEMO ? demoApi() : liveApi();
+
+/* ---------- state and actions ---------- */
+let S = null, filter = 'on', query = '', applied = null, current = DEMO ? '/Users/you/dev/hide-folders-and-files' : boot.project;
+
+function toast(msg, err) {
+  const t = $('#toast'); t.textContent = msg; t.className = 'toast show' + (err ? ' err' : '');
+  clearTimeout(toast.t); toast.t = setTimeout(() => (t.className = 'toast'), err ? 5200 : 2600);
+}
+async function run(fn, { celebrateOnDone = false } = {}) {
+  busy++; setPet('think'); const started = Date.now();
+  try { return await fn(); }
+  catch (e) { toast(e.message, true); return null; }
+  finally {
+    const left = Math.max(0, 550 - (Date.now() - started));
+    setTimeout(() => { busy--; if (!busy) { if (celebrateOnDone) celebrate(); else setPet('idle'); } }, left);
+  }
+}
+async function load(path) {
+  const s = await run(() => api.state(path || current));
+  if (s) { S = s; current = s.project.path; if (!S.plugins.some((p) => p.on)) filter = 'all'; render(); }
+}
+async function act(name, body, opts) {
+  const s = await run(() => api.act(name, { project: current, ...body }), opts);
+  if (s) { applied = s.result || null; S = s; render(); }
+  return s;
+}
+
+/* ---------- render ---------- */
+function render() {
+  $('#demo').hidden = !DEMO;
+  const sel = $('#projsel');
+  sel.innerHTML = S.projects.map((p) => `<option value="${esc(p.path)}"${p.path === current ? ' selected' : ''}>${esc(p.name)}</option>`).join('');
+  pet.classList.toggle('insync', S.changes.length === 0);
+  renderMap(); renderBoard(); renderSide();
+}
+
+function renderMap() {
+  const P = S.projects, names = [...new Set(P.flatMap((p) => p.profiles))];
+  const rowH = 80, h = Math.max(P.length, names.length) * rowH + 24, W = 300, cx = 100;
+  const py = (i) => 40 + i * rowH, fy = (i) => 40 + i * ((h - 60) / Math.max(1, names.length - (names.length > 1 ? 1 : 0)));
+  let links = '', nodes = '', profs = '';
+  names.forEach((n, i) => {
+    const y = names.length === 1 ? h / 2 : fy(i);
+    profs += `<g class="prof" transform="translate(236 ${y - 12})"><rect width="60" height="24" rx="7"/><text x="30" y="16" text-anchor="middle">${esc(n.length > 8 ? n.slice(0, 7) + '…' : n)}</text><title>profile ${esc(n)}</title></g>`;
+  });
+  P.forEach((p, i) => {
+    const y = py(i), r = 13 + Math.min(p.enabled, 12) * 1.5, idle = p.enabled ? p.idle / p.enabled : 0, c = 2 * Math.PI * (r + 4);
+    p.profiles.forEach((n) => {
+      const j = names.indexOf(n), ty = names.length === 1 ? h / 2 : fy(j);
+      links += `<path class="link ${p.path === current ? 'hot' : ''}" d="M${cx + r} ${y} C 190 ${y}, 205 ${ty}, 236 ${ty}"/>`;
+    });
+    nodes += `<g class="pnode ${p.path === current ? 'sel' : ''}" data-act="pick" data-path="${esc(p.path)}" tabindex="0" role="button" aria-label="${esc(p.name)}: ${p.enabled} plugins on, ${p.idle} unused" transform="translate(0 0)">
+      <circle class="b" cx="${cx}" cy="${y}" r="${r}"/>
+      ${idle > 0 ? `<circle cx="${cx}" cy="${y}" r="${r + 4}" fill="none" stroke="var(--coral)" stroke-width="2.5" stroke-dasharray="${(c * idle).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${cx} ${y})" stroke-linecap="round"/>` : ''}
+      <text class="n" x="${cx}" y="${y + 4}" text-anchor="middle">${p.enabled}</text>
+      <text x="${cx}" y="${y + r + 15}" text-anchor="middle" font-size="11" fill="var(--mute)">${esc(p.name.length > 22 ? p.name.slice(0, 21) + '…' : p.name)}</text>
+    </g>`;
+  });
+  $('#map').innerHTML = `<h2 id="h-map">Projects</h2><p class="sub">Each bubble is a project. The number is how many plugins are on there. A red ring shows the share you have not used in 30 days.</p>
+    <svg id="mapsvg" viewBox="0 0 ${W} ${h}" role="group" aria-label="Projects and their profiles">${links}${profs}${nodes}</svg>
+    <p class="legend">Squares on the right are profiles. Lines join a project to the profiles it uses.</p>`;
+}
+
+function sourceLabel(p) {
+  if (p.source === 'rule') return `<span class="tag rule">rule here</span><a href="#" data-act="clear" data-id="${esc(p.id)}">clear</a>`;
+  if (p.source.startsWith('profile:')) return `<span class="tag">${esc(p.source.slice(8))} profile</span>`;
+  return '<span class="tag">your settings</span>';
+}
+function ago(ts) { if (!ts) return ''; const d = Math.floor((Date.now() - ts) / DAY); return d <= 0 ? 'today' : d === 1 ? 'yesterday' : d + ' days ago'; }
+
+function visible() {
+  const q = query.trim().toLowerCase();
+  return S.plugins.filter((p) => {
+    if (q && !p.id.toLowerCase().includes(q)) return false;
+    if (filter === 'on') return p.on || p.wanted === true;
+    if (filter === 'rule') return p.source === 'rule' || p.wanted !== null;
+    if (filter === 'idle') return p.on && p.calls === 0 && !!S.trackedSince;
+    return true;
+  });
+}
+
+function renderBoard() {
+  const list = visible(), max = Math.max(1, ...S.plugins.flatMap((p) => p.daily));
+  const counts = { on: S.plugins.filter((p) => p.on || p.wanted === true).length, rule: S.plugins.filter((p) => p.source === 'rule').length, idle: S.plugins.filter((p) => p.on && p.calls === 0 && S.trackedSince).length, all: S.plugins.length };
+  const chip = (k, label) => `<button class="chip" data-act="filter" data-k="${k}" aria-pressed="${filter === k}">${label} <span aria-hidden="true">${counts[k]}</span></button>`;
+  const profileNames = Object.keys(S.profiles);
+  const rows = list.map((p) => {
+    const shown = p.wanted ?? p.on, pending = p.wanted !== null && p.wanted !== p.on, idle = p.on && p.calls === 0 && S.tracking && !!S.trackedSince;
+    const strip = p.daily.map((d) => `<i class="${d ? 'u' : ''}" style="--h:${d ? Math.round(30 + 70 * d / max) : 40}%"></i>`).join('');
+    return `<li class="row ${idle ? 'idle' : ''}" draggable="true" data-id="${esc(p.id)}">
+      <button class="sw ${pending ? 'pending' : ''}" role="switch" aria-checked="${shown}" aria-label="${esc(p.name)} in this project${pending ? ' (change waiting to be applied)' : ''}" data-act="toggle" data-id="${esc(p.id)}"><span class="knob"></span></button>
+      <div class="who"><b>${esc(p.name)}</b><small>${esc(p.marketplace)}${p.installed ? '' : ' · not installed'}</small></div>
+      <div class="src">${sourceLabel(p)}</div>
+      <div class="strip" role="img" aria-label="${p.calls} calls in 30 days">${strip}</div>
+      <div class="meta ${idle ? 'idle' : ''}">${p.calls ? `${p.calls} calls<br>${ago(p.lastTs)}` : idle ? 'unused' : ''}
+        ${profileNames.length ? `<br><select class="addp" data-act="addprof" data-id="${esc(p.id)}" aria-label="Add ${esc(p.name)} to a profile"><option value="">add to profile</option>${profileNames.map((n) => `<option>${esc(n)}</option>`).join('')}</select>` : ''}</div>
+    </li>`;
+  }).join('');
+  $('#board').innerHTML = `<h2 id="h-board">Switch board <span style="font-weight:400;color:var(--mute)">· ${esc(S.project.name)}</span></h2>
+    <p class="sub">Flip a switch to set a rule for this project. Nothing is written until you apply. Drag a plugin onto a profile to add it there.</p>
+    <div class="tools"><input type="search" id="q" placeholder="Find a plugin" value="${esc(query)}" aria-label="Find a plugin"><div class="chips">${chip('on', 'On here')}${chip('rule', 'With a rule')}${chip('idle', 'Unused')}${chip('all', 'All')}</div></div>
+    ${list.length ? `<ul class="rows">${rows}</ul>` : '<p class="empty">Nothing matches. Try “All”, or search by name.</p>'}`;
+  const q = $('#q'); if (document.activeElement?.id === 'q') { /* keep focus while typing */ }
+}
+
+function renderSide() {
+  const n = S.changes.length, a = applied;
+  const bar = n
+    ? `<div class="bar"><h2>Waiting to write</h2><ul class="diff">${S.changes.map((c) => `<li>${esc(c.text)}</li>`).join('')}</ul>
+        <div class="btns"><button class="btn go" data-act="apply">Apply to this project</button><button class="btn" data-act="undo">Undo last apply</button></div>
+        <p class="note">Writes <code>.claude/settings.local.json</code> in ${esc(S.project.name)}. Your own entries in that file are left alone.</p></div>`
+    : `<div class="bar quiet"><h2>In step</h2><p class="note" style="margin:0 0 10px">${a && a.written ? 'Written. ' : ''}${S.project.name} already matches its rules.</p>
+        ${a && a.written ? `<p class="note" style="margin:0 0 6px">Load the change in Claude Code with:</p><span class="code">/reload-plugins <button class="btn" style="padding:1px 8px;font-size:12px" data-act="copy" data-text="/reload-plugins">Copy</button></span>` : ''}
+        <div class="btns" style="margin-top:10px"><button class="btn" data-act="undo">Undo last apply</button></div></div>`;
+  const used = new Set(S.project.profiles);
+  const profs = Object.entries(S.profiles).map(([name, list]) => `<div class="prof-card" data-drop="${esc(name)}">
+      <header><b>${esc(name)}</b><label class="use"><input type="checkbox" data-act="use" data-name="${esc(name)}" ${used.has(name) ? 'checked' : ''}> use here</label></header>
+      <div class="pl">${list.length ? list.map((p) => `<span class="${p.on ? 'on' : ''}" title="${p.on ? 'on' : 'off'} in this profile">${esc(p.id.split('@')[0])}${p.on ? '' : ' (off)'}<button aria-label="Remove ${esc(p.id)} from ${esc(name)}" data-act="rmprof" data-name="${esc(name)}" data-id="${esc(p.id)}">×</button></span>`).join('') : '<small style="color:var(--mute)">Drop a plugin here</small>'}</div></div>`).join('');
+  const detected = S.project.detected.filter((d) => !used.has(d));
+  const idle = S.plugins.filter((p) => p.on && p.calls === 0);
+  const prune = !S.tracking ? '<p class="note">Usage tracking is off. Set <code>trackUsage</code> to true to see unused plugins.</p>'
+    : !S.trackedSince ? '<p class="note">No usage data yet for this project. Use it for a while, then come back.</p>'
+    : idle.length ? `<ul class="idle-list">${idle.map((p) => `<li><span>${esc(p.name)}</span><button class="btn" data-act="off" data-id="${esc(p.id)}">Switch off here</button></li>`).join('')}</ul>
+        <p class="note">Tracked since ${new Date(S.trackedSince).toISOString().slice(0, 10)}. Plugins that work through hooks, slash commands or language servers do not show up as used, so check before you switch one off.</p>`
+    : '<p class="note">Everything that is on here was used. Nothing to switch off.</p>';
+  $('#side').innerHTML = `${bar}
+    <section class="panel"><h2>Profiles</h2><p class="sub">Shared sets of rules.${detected.length ? ` This project looks like <b>${esc(detected.join(', '))}</b>.` : ''}</p>${profs || '<p class="note">No profiles yet.</p>'}
+      <form class="newp" data-act="newprof"><input name="n" placeholder="New profile name" aria-label="New profile name" maxlength="40"><button class="btn">Add</button></form>
+      <label class="use" style="margin-top:12px"><input type="checkbox" data-act="auto" ${S.project.auto ? 'checked' : ''}> Apply detected profiles automatically here</label></section>
+    <section class="panel"><h2>Unused here</h2><p class="sub">On in this project, no use in 30 days.</p>${prune}</section>`;
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-act]'); if (!el) return;
+  const a = el.dataset.act, id = el.dataset.id;
+  if (a === 'filter') { filter = el.dataset.k; renderBoard(); }
+  else if (a === 'pick') load(el.dataset.path);
+  else if (a === 'toggle') { const p = S.plugins.find((x) => x.id === id); act('plugin', { id, on: !(p.wanted ?? p.on) }); }
+  else if (a === 'clear') { e.preventDefault(); act('plugin', { id, on: null }); }
+  else if (a === 'off') act('plugin', { id, on: false });
+  else if (a === 'apply') act('apply', {}, { celebrateOnDone: true }).then((s) => s && toast(s.result.written ? 'Written. Run /reload-plugins in Claude Code.' : 'Already in step.'));
+  else if (a === 'undo') act('undo', {}, { celebrateOnDone: true }).then((s) => s && toast('Put the file back as it was.'));
+  else if (a === 'rmprof') act('profile-plugin', { name: el.dataset.name, id, on: null });
+  else if (a === 'copy') navigator.clipboard?.writeText(el.dataset.text).then(() => toast('Copied.'), () => toast('Copy it by hand: ' + el.dataset.text));
+});
+document.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.pnode')) { e.preventDefault(); load(e.target.dataset.path); } });
+document.addEventListener('change', (e) => {
+  const el = e.target.closest('[data-act]'); if (!el) return;
+  if (el.dataset.act === 'use') act('profile-use', { name: el.dataset.name, use: el.checked });
+  else if (el.dataset.act === 'auto') act('auto', { on: el.checked });
+  else if (el.dataset.act === 'addprof' && el.value) act('profile-plugin', { name: el.value, id: el.dataset.id, on: true }).then(() => toast(`Added to ${el.value}.`));
+  else if (el.id === 'projsel') load(el.value);
+});
+$('#projsel').addEventListener('change', (e) => load(e.target.value));
+document.addEventListener('input', (e) => { if (e.target.id === 'q') { query = e.target.value; const pos = e.target.selectionStart; renderBoard(); const q = $('#q'); q.focus(); q.setSelectionRange(pos, pos); } });
+document.addEventListener('submit', (e) => {
+  const f = e.target.closest('[data-act=newprof]'); if (!f) return; e.preventDefault();
+  const n = f.n.value.trim(); if (n) act('profile-add', { name: n });
+});
+/* drag a plugin row onto a profile card */
+document.addEventListener('dragstart', (e) => { const r = e.target.closest?.('.row'); if (!r) return; e.dataTransfer.setData('text/plain', r.dataset.id); e.dataTransfer.effectAllowed = 'copy'; r.classList.add('drag'); });
+document.addEventListener('dragend', (e) => e.target.closest?.('.row')?.classList.remove('drag'));
+document.addEventListener('dragover', (e) => { const c = e.target.closest?.('[data-drop]'); if (c) { e.preventDefault(); c.classList.add('over'); } });
+document.addEventListener('dragleave', (e) => e.target.closest?.('[data-drop]')?.classList.remove('over'));
+document.addEventListener('drop', (e) => {
+  const c = e.target.closest?.('[data-drop]'); if (!c) return; e.preventDefault(); c.classList.remove('over');
+  const id = e.dataTransfer.getData('text/plain'); if (id) act('profile-plugin', { name: c.dataset.drop, id, on: true }).then(() => toast(`Added to ${c.dataset.drop}.`));
+});
+
+load();
+})();
+</script>
+</body>
+</html>

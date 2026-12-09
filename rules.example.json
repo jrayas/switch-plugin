@@ -1,0 +1,70 @@
+{
+  "profiles": {
+    "web": {
+      "plugins": {
+        "frontend-design@claude-plugins-official": true,
+        "pdf-viewer@claude-plugins-official": false
+      },
+      "mcpDisabled": [
+        "postgres"
+      ]
+    },
+    "writing": {
+      "plugins": {
+        "frontend-design@claude-plugins-official": false
+      },
+      "skills": {
+        "pdf": "name-only"
+      }
+    },
+    "obsidian": {
+      "plugins": {
+        "obsidian@obsidian-skills": true,
+        "typescript-lsp@claude-plugins-official": true
+      }
+    }
+  },
+  "projects": {
+    "/Users/you/dev/my-site": {
+      "profiles": [
+        "web"
+      ],
+      "overrides": {
+        "mcpEnabled": [
+          "postgres"
+        ]
+      }
+    }
+  },
+  "detectors": [
+    {
+      "name": "Obsidian plugin",
+      "match": {
+        "anyFile": [
+          "manifest.json"
+        ],
+        "contains": [
+          {
+            "file": "package.json",
+            "text": "obsidian"
+          }
+        ]
+      },
+      "profile": "obsidian"
+    },
+    {
+      "name": "Python",
+      "match": {
+        "anyFile": [
+          "pyproject.toml",
+          "requirements.txt"
+        ]
+      },
+      "profile": "writing"
+    }
+  ],
+  "defaults": {
+    "applyOnStart": true,
+    "autoDetect": false
+  }
+}

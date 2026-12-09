@@ -1,0 +1,17 @@
+{
+  "name": "switch-plugin",
+  "description": "Control which Claude Code plugins, skills and MCP servers are on in each project, from one rules file.",
+  "version": "0.1.0",
+  "author": {
+    "name": "switch-plugin contributors"
+  },
+  "license": "MIT",
+  "repository": "https://github.com/jrayas/switch-plugin",
+  "homepage": "https://github.com/jrayas/switch-plugin",
+  "keywords": [
+    "plugins",
+    "settings",
+    "per-project",
+    "dashboard"
+  ]
+}

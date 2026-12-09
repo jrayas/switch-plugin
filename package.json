@@ -1,0 +1,26 @@
+{
+  "name": "switch-plugin",
+  "version": "0.1.0",
+  "description": "Control which Claude Code plugins, skills and MCP servers are on in each project.",
+  "type": "module",
+  "private": true,
+  "bin": {
+    "pc": "./src/cli.ts"
+  },
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "bunx tsc --noEmit"
+  },
+  "engines": {
+    "bun": ">=1.2.0"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.5",
+    "typescript": "^7.0.2"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jrayas/switch-plugin.git"
+  }
+}
